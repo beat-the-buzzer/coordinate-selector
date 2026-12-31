@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4f3ed" />
+    <title>世界地图区域选择器</title>
+    <script type="module" crossorigin src="./assets/index-C64eerAl.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-_0xlElvV.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="wordmark" href="/" aria-label="坐标选择器首页">
+          <span class="wordmark-mark" aria-hidden="true">C</span>
+          <span>坐标选择器</span>
+        </a>
+        <span class="topbar-note">世界地图 · 经纬度范围</span>
+      </header>
+
+      <section class="workspace" aria-label="世界地图区域选择器">
+        <div class="map-frame">
+          <div id="map" aria-label="可交互世界地图"></div>
+          <div class="map-controls" role="group" aria-label="地图操作模式">
+            <button class="tool-button is-active" id="select-mode" type="button" aria-pressed="true">选择区域</button>
+            <button class="tool-button" id="pan-mode" type="button" aria-pressed="false">移动地图</button>
+          </div>
+          <div class="map-caption"><span class="live-dot"></span> 世界地图 · EPSG:3857</div>
+        </div>
+
+        <aside class="readout" aria-live="polite">
+          <div class="readout-heading">
+            <div>
+              <p class="eyebrow">选区坐标范围</p>
+              <h1>区域坐标</h1>
+            </div>
+            <button class="clear-button" id="clear-selection" type="button" aria-label="清除选区" title="清除选区">
+              <span aria-hidden="true">×</span>
+              清除选区
+            </button>
+          </div>
+
+          <div class="empty-state" id="empty-state">
+            <p>尚未选择区域，可框选地图或直接输入经纬度。</p>
+          </div>
+
+          <div class="interaction-help">
+            <p>选择“选择区域”后拖动地图绘制；拖动选框可移动，拖动边角手柄可缩放。选择“移动地图”可平移地图。</p>
+          </div>
+
+          <form class="coordinates" id="coordinate-form" novalidate>
+            <label class="coordinate-field" for="north">
+              <span>北纬</span>
+              <input id="north" name="north" type="number" min="-90" max="90" step="any" required />
+            </label>
+            <label class="coordinate-field" for="south">
+              <span>南纬</span>
+              <input id="south" name="south" type="number" min="-90" max="90" step="any" required />
+            </label>
+            <label class="coordinate-field" for="east">
+              <span>东经</span>
+              <input id="east" name="east" type="number" min="-180" max="180" step="any" required />
+            </label>
+            <label class="coordinate-field" for="west">
+              <span>西经</span>
+              <input id="west" name="west" type="number" min="-180" max="180" step="any" required />
+            </label>
+            <button class="apply-button" type="submit">应用坐标</button>
+            <p class="coordinate-error" id="coordinate-error" role="alert" hidden></p>
+          </form>
+
+          <div class="readout-footer">
+            <span>十进制度</span>
+            <span id="selection-status">尚未选择</span>
+          </div>
+        </aside>
+      </section>
+
+      <footer class="page-footer">
+        <span>地图数据 · © OpenStreetMap 贡献者</span>
+        <span>拖动框选 · 拖动选框移动 · 拖动边角缩放</span>
+      </footer>
+    </main>
+  </body>
+</html>
