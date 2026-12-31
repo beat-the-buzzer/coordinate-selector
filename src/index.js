@@ -20,6 +20,10 @@ export class CoordinateSelector {
     this.selection.className = 'coordinate-selector-selection';
     this.selection.style.setProperty('--cs-selection-color', options.color ?? '#e6523b');
     this.selection.hidden = true;
+    this.selectionCopy = document.createElement('div');
+    this.selectionCopy.className = 'coordinate-selector-selection coordinate-selector-copy';
+    this.selectionCopy.style.setProperty('--cs-selection-color', options.color ?? '#e6523b');
+    this.selectionCopy.hidden = true;
     this.handles = new Map();
     for (const direction of ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']) {
       const handle = document.createElement('div');
@@ -30,6 +34,7 @@ export class CoordinateSelector {
       this.selection.append(handle);
     }
     this.layer.append(this.selection);
+    this.layer.append(this.selectionCopy);
     this.layer.classList.toggle('has-draw-modifier', Boolean(this.drawModifier));
     map.getContainer().append(this.layer);
 
@@ -64,8 +69,8 @@ export class CoordinateSelector {
     ) {
       throw new RangeError('纬度范围须为 -90 至 90，经度范围须为 -180 至 180。');
     }
-    if (bounds.north < bounds.south || bounds.east < bounds.west) {
-      throw new RangeError('北纬不能小于南纬，东经不能小于西经。');
+    if (bounds.north < bounds.south) {
+      throw new RangeError('北纬不能小于南纬。');
     }
 
     this.bounds = {
@@ -83,6 +88,7 @@ export class CoordinateSelector {
   clear() {
     this.bounds = null;
     this.selection.hidden = true;
+    this.selectionCopy.hidden = true;
     this.onChange(null);
   }
 
@@ -113,7 +119,9 @@ export class CoordinateSelector {
     if (event.target.closest('.leaflet-control')) return;
 
     const handle = event.target.closest('[data-cs-handle]');
-    const onSelection = this.bounds && this.selection.contains(event.target);
+    const onSelection = this.bounds && (
+      this.selection.contains(event.target) || this.selectionCopy.contains(event.target)
+    );
     const modifierPressed = !this.drawModifier || event[`${this.drawModifier}Key`];
     if (!onSelection && !modifierPressed) return;
 
@@ -122,18 +130,23 @@ export class CoordinateSelector {
     this.container.setPointerCapture(event.pointerId);
 
     const point = this.toContainerPoint(event);
-    if (handle && this.selection.contains(handle) && this.bounds) {
+    if (
+      handle && this.bounds &&
+      (this.selection.contains(handle) || this.selectionCopy.contains(handle))
+    ) {
       this.dragState = {
         type: 'resize',
         direction: handle.dataset.csHandle,
         bounds: this.getBounds(),
+        displayLongitudes: this.getDisplayLongitudes(),
       };
       return;
     }
 
-    if (this.selection.contains(event.target) && this.bounds) {
-      const northWest = this.map.latLngToContainerPoint([this.bounds.north, this.bounds.west]);
-      const southEast = this.map.latLngToContainerPoint([this.bounds.south, this.bounds.east]);
+    if (onSelection && this.bounds) {
+      const displayLongitudes = this.getDisplayLongitudes();
+      const northWest = this.map.latLngToContainerPoint([this.bounds.north, displayLongitudes.west]);
+      const southEast = this.map.latLngToContainerPoint([this.bounds.south, displayLongitudes.east]);
       this.dragState = {
         type: 'move',
         start: point,
@@ -163,10 +176,18 @@ export class CoordinateSelector {
       const latLng = this.map.containerPointToLatLng(point);
       if (this.dragState.direction.includes('n')) bounds.north = latLng.lat;
       if (this.dragState.direction.includes('s')) bounds.south = latLng.lat;
-      if (this.dragState.direction.includes('w')) bounds.west = latLng.lng;
-      if (this.dragState.direction.includes('e')) bounds.east = latLng.lng;
       if (bounds.north < bounds.south) [bounds.north, bounds.south] = [bounds.south, bounds.north];
-      if (bounds.east < bounds.west) [bounds.east, bounds.west] = [bounds.west, bounds.east];
+      const centerLongitude = (
+        this.dragState.displayLongitudes.west + this.dragState.displayLongitudes.east
+      ) / 2;
+      const pointerLongitude = this.unwrapLongitudeNear(latLng.lng, centerLongitude);
+      const west = this.dragState.direction.includes('w')
+        ? pointerLongitude
+        : this.dragState.displayLongitudes.west;
+      const east = this.dragState.direction.includes('e')
+        ? pointerLongitude
+        : this.dragState.displayLongitudes.east;
+      Object.assign(bounds, this.normalizeLongitudeBounds(Math.min(west, east), Math.max(west, east)));
       this.bounds = bounds;
       this.updateSelection();
       return;
@@ -204,13 +225,41 @@ export class CoordinateSelector {
       y: Math.max(first.y, second.y),
     });
 
+    const longitudeBounds = this.normalizeLongitudeBounds(northWest.lng, southEast.lng);
     this.bounds = {
-      north: northWest.lat,
-      south: southEast.lat,
-      east: southEast.lng,
-      west: northWest.lng,
+      north: this.clamp(northWest.lat, -90, 90),
+      south: this.clamp(southEast.lat, -90, 90),
+      ...longitudeBounds,
     };
     this.updateSelection();
+  }
+
+  normalizeLongitudeBounds(west, east) {
+    if (east - west >= 360) return { west: -180, east: 180 };
+
+    const wrap = (longitude) => ((longitude + 180) % 360 + 360) % 360 - 180;
+    return {
+      west: wrap(west),
+      east: wrap(east),
+    };
+  }
+
+  getDisplayLongitudes() {
+    let west = this.bounds.west;
+    let east = this.bounds.east;
+    if (east < west) east += 360;
+
+    const center = this.map.getCenter().lng;
+    const offset = 360 * Math.round((center - (west + east) / 2) / 360);
+    return { west: west + offset, east: east + offset };
+  }
+
+  unwrapLongitudeNear(longitude, reference) {
+    return longitude + 360 * Math.round((reference - longitude) / 360);
+  }
+
+  clamp(value, minimum, maximum) {
+    return Math.max(minimum, Math.min(maximum, value));
   }
 
   updateSelection() {
@@ -221,11 +270,32 @@ export class CoordinateSelector {
 
   render() {
     if (!this.bounds) return;
-    const northWest = this.map.latLngToContainerPoint([this.bounds.north, this.bounds.west]);
-    const southEast = this.map.latLngToContainerPoint([this.bounds.south, this.bounds.east]);
-    this.selection.style.left = `${northWest.x}px`;
-    this.selection.style.top = `${northWest.y}px`;
-    this.selection.style.width = `${Math.max(0, southEast.x - northWest.x)}px`;
-    this.selection.style.height = `${Math.max(0, southEast.y - northWest.y)}px`;
+    const crossing = this.bounds.west > this.bounds.east;
+    if (crossing) {
+      this.positionSelection(this.selection, { west: this.bounds.west, east: 180 });
+      this.positionSelection(this.selectionCopy, {
+        west: -180,
+        east: this.bounds.east,
+      });
+      this.selectionCopy.hidden = false;
+      for (const direction of ['e', 'ne', 'se']) {
+        this.selectionCopy.append(this.handles.get(direction));
+      }
+    } else {
+      this.positionSelection(this.selection, this.getDisplayLongitudes());
+      this.selectionCopy.hidden = true;
+      for (const direction of ['e', 'ne', 'se']) {
+        this.selection.append(this.handles.get(direction));
+      }
+    }
+  }
+
+  positionSelection(element, longitudes) {
+    const northWest = this.map.latLngToContainerPoint([this.bounds.north, longitudes.west]);
+    const southEast = this.map.latLngToContainerPoint([this.bounds.south, longitudes.east]);
+    element.style.left = `${northWest.x}px`;
+    element.style.top = `${northWest.y}px`;
+    element.style.width = `${Math.max(0, southEast.x - northWest.x)}px`;
+    element.style.height = `${Math.max(0, southEast.y - northWest.y)}px`;
   }
 }
