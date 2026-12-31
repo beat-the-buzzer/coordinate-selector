@@ -1,0 +1,32 @@
+{
+  "name": "coordinate-selector",
+  "version": "1.0.0",
+  "description": "A reusable Leaflet geographic rectangle selector",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/coordinate-selector.js",
+  "module": "./dist/coordinate-selector.js",
+  "exports": {
+    ".": {
+      "import": "./dist/coordinate-selector.js"
+    },
+    "./style.css": "./dist/style.css"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:example": "vite build --config vite.example.config.js",
+    "preview:example": "vite preview --config vite.example.config.js",
+    "deploy": "npm run build:example && gh-pages -d example"
+  },
+  "peerDependencies": {
+    "leaflet": ">=1.9.0"
+  },
+  "devDependencies": {
+    "gh-pages": "^6.3.0",
+    "leaflet": "^1.9.4",
+    "vite": "^6.0.0"
+  }
+}
